@@ -97,7 +97,7 @@ p{font:17px/1.45 var(--read)}
   body{grid-template:auto auto minmax(0,1fr) auto auto/minmax(0,1fr)}
   #top{height:48px;padding:0 4px 0 14px;border:0;justify-content:space-between;gap:0}#mark{font-size:33px;line-height:48px;flex:1}#cfg span{display:none}#cfg,#redeye{padding:0 12px}#cfg svg,#redeye svg{width:23px;height:23px}#redeye{margin:0}#cfg.on{background:none;color:var(--gold)}
   /* the bar and the sheet are a hair short of solid: behind solid ones Chromium leaves out the wrong end of the sky canvas */
-  #tabs{position:fixed;left:0;right:0;bottom:0;height:calc(62px + var(--sab));padding-bottom:var(--sab);background:#07080bfa;border-top:1px solid var(--line);z-index:12}
+  #tabs{position:fixed;left:0;right:0;bottom:0;height:calc(62px + var(--sab));padding-bottom:var(--sab);background:#07080bfe;border-top:1px solid var(--line);z-index:12}
   #tabs button{flex:1 1 0;flex-direction:column;justify-content:center;gap:6px;padding:0;font-size:13px;letter-spacing:0}#tabs svg{width:22px;height:22px}#tabs button.on::after{top:-1px;bottom:auto;left:22%;right:22%}
   #maps{height:44px;padding:0 6px;border:0}#maps button{padding:0 11px}
   #time{grid-row:4;padding:7px 10px;gap:6px}#clock{font-size:17px}#clock small{display:block;margin:4px 0 0}
@@ -111,7 +111,7 @@ p{font:17px/1.45 var(--read)}
   #sheet-h svg{width:22px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}
   body.open #sheet-h svg{transform:rotate(180deg)}
   body.zoomed.open #panel,body.half.open #panel{top:54%!important}
-  body.open #panel{background:#07080bfa;position:fixed;left:0;right:0;bottom:calc(62px + var(--sab));top:22%;height:auto;margin:0;overflow:auto;padding-bottom:20px;box-shadow:0 -30px 60px #000c;border-top:1px solid var(--dim)}
+  body.open #panel{background:#07080bfe;position:fixed;left:0;right:0;bottom:calc(62px + var(--sab));top:22%;height:auto;margin:0;overflow:auto;padding-bottom:20px;box-shadow:0 -30px 60px #000c;border-top:1px solid var(--dim)}
   body.open #sheet-h{position:sticky;top:0;background:var(--bg);z-index:2}
   #list{flex:none;overflow:visible;margin:0;padding:0}
   #list button.li{min-height:46px}#chips button{min-height:42px}

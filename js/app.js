@@ -802,7 +802,7 @@ let cellT=0;
 function tick(now){
   const t=jd(), d=stamp(S.jdDate(t)), o=subject(sel), r=reading(o,t);
   $('clock').innerHTML=d[0]+'<small>'+d[1]+'</small>'; $('rate').textContent=T.live?'LIVE':T.k?(T.k<0?'\u2212':'+')+RN[6-Math.abs(T.k)]:'PAUSED';
-  $('sh-d').textContent=r[0]?(r[0].length>11?dist(+r[0].replace(/,/g,'')*(unit==='mi'?1.609344:1),1):r[0]+' '+r[1].replace('LIGHT-YEARS','LY').replace('MILLION','M').replace('BILLION','B').replace('MAGNITUDE','MAG')):''; $('sh-t').textContent=r[2];
+  $('sh-d').textContent=r[0]?(r[0].length>11?dist(+r[0].replace(/,/g,'')*(unit==='mi'?1.609344:1),1):r[0]+' '+r[1].replace('LIGHT-YEARS','LY').replace('MILLION','M').replace('BILLION','B').replace('MAGNITUDE','MAG')):''; $('sh-t').textContent=r[2].replace('THE LIGHT YOU SEE LEFT','ITS LIGHT LEFT');
   $('m-n').textContent=o.name; $('m-d').textContent=r[0]?r[0]+' '+r[1]:'' ; $('m-l').textContent=r[2];
   if(!zoom) aimTick(); if(setup) return;
   const n=$('c-n'); if(n&&n.textContent!==r[0]) n.textContent=r[0]; const l=$('c-l'); if(l&&l.textContent!==r[2]) l.textContent=r[2];
