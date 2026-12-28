@@ -166,6 +166,14 @@ body.aiming #tools,body.aiming #note,body.aiming #zaim{display:none}body.aiming 
 body.aiming #card p{margin:6px 0}
 @media (min-width:861px){#panel{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}#list{flex:1 0 auto;overflow:visible;margin:0;padding:0}#sys{overflow:visible}}
 body.finding #card,body.finding #chips{display:none}
+#intro{position:fixed;inset:0;z-index:20;background:#07080b;overflow:auto;padding:max(28px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom));display:grid;align-items:center;justify-items:center}
+#intro>div{width:min(480px,100%)}
+#intro h2{font-size:clamp(27px,8vw,36px);line-height:1.08;color:var(--gold);text-wrap:balance}
+#intro p{font-size:21px;margin:14px 0 0}#intro h3{margin:26px 0 0;padding-bottom:8px;border-bottom:1px solid var(--dim);color:var(--dim)}
+#intro ul{list-style:none;padding:0}#intro li{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:13px 0;border-bottom:1px dotted var(--line)}
+#intro li b{font:900 18px/1.2 var(--lcd)}#intro li span{grid-column:1/-1;color:#c9c6bc}#intro li em{font:900 17px/1.2 var(--lcd);font-style:normal;color:var(--gold)}#intro li em.ok{color:#bae278}#intro li em.no,#intro .bad{color:var(--coral)}
+#intro .row{margin:24px 0 0;gap:10px}#intro .row button{min-height:50px;padding:0 18px;font-size:20px}#intro .row .go{background:var(--gold);color:#07080b;border-color:var(--gold)}
+#intro .quiet{border:0;color:var(--dim);padding:0;margin-top:14px;text-decoration:underline}
 /* A tiny window becomes a desk readout */
 #mini{display:none}
 @media (max-height:360px){
@@ -212,6 +220,7 @@ body.finding #card,body.finding #chips{display:none}
   <div id="chips"></div>
   <section id="list" class="scroll"></section>
 </aside>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="i-h" hidden></div>
 <div id="mini"><div><button id="m-next">NEXT</button><button id="m-full">FULL</button></div><b id="m-n"></b><strong id="m-d"></strong><span id="m-l"></span></div>
 <script>
 // =====================================================================
@@ -1450,7 +1459,7 @@ async function startSensors(){
 function stopSensors(){ removeEventListener('deviceorientationabsolute',onTilt); removeEventListener('deviceorientation',onTilt); if(sens.f){ look.alt=Math.max(20,Math.asin(clamp(sens.f[2],-1,1))/D2R); look.az=S.mod(Math.atan2(sens.f[0],sens.f[1])/D2R,360); } sens.live=false; sens.f=sens.u=null; sens.hold=null; sens.off=null; sens.flat=false; sens.n=0; sens.tilt=0; sens.raw={}; if(sens.cal){ camOff(); sens.cal=null; } }
 let domeOn=false, inAim=false, skyTab='objects';
 const SETN=[['best','BEST TONIGHT',1],['messier','MESSIER LIST',15],['nebula','NEBULAE',15],['planetary','PLANETARIES',4],['cluster','STAR CLUSTERS',3],['galaxy','GALAXIES',0],['star','STARS',0],['double','DOUBLE STARS',1],['con','CONSTELLATIONS',3],['solar','SOLAR SYSTEM',8],['comet','COMETS + ASTEROIDS',4],['sat','SATELLITES',8],['meteor','METEOR SHOWERS',1],['hole','BLACK HOLES',2],['exo','STARS WITH PLANETS',14],['pulsar','PULSARS',16],['quasar','QUASARS',2],['nova','EXPLODED STARS',2],['odd','ODDITIES',14]];
-function goAim(id){ const keep=id||sel; domeOn=false; inAim=true; if(zoom) unzoom(true); fx=null; if(view!=='sky'){ go('sky'); } if(!aim&&!sens.live&&look.alt<15){ look.alt=32; look.fov=Math.max(look.fov,70); } inAim=false; sel=keep; aim=true; notes(); store.set('aimsel',sel); document.body.classList.add('aiming'); if(placeMode==='auto'&&!located) locate(); sheet(false); try{ history.replaceState(null,'','#point'); }catch(_){} tools(); show(); aimUI(); loadDeep(); }
+function goAim(id){ const keep=id||sel; domeOn=false; inAim=true; if(zoom) unzoom(true); fx=null; if(view!=='sky'){ go('sky'); } if(!aim&&!sens.live&&look.alt<15){ look.alt=32; look.fov=Math.max(look.fov,70); } inAim=false; sel=keep; aim=true; notes(); store.set('aimsel',sel); document.body.classList.add('aiming'); if(placeMode==='auto'&&!located&&!intro) locate(); sheet(false); try{ history.replaceState(null,'','#point'); }catch(_){} tools(); show(); aimUI(); loadDeep(); }
 function loadDeep(){ if(DEEP.st.ready) return; DEEP.load(m=>{ sens.msg=m; aimUI(); }).then(()=>{ sens.msg=''; const k=store.get('aimsel',''); if(k&&DEEP.BY[k]) sel=k; aimUI(); show(); }).catch(()=>{ sens.msg='The big star catalogue did not load. Check the connection and reopen SKY.'; aimUI(); }); }
 function stopAim(){ if(!aim) return; aim=false; eye=false; document.body.classList.remove('aiming'); $('aim').hidden=true; try{ history.replaceState(null,'','#'+view); }catch(_){} tools(); show(); notes(); }
 const LINK='https://claude.ai/artifact/NFt4rKpUj1HXLnYxtJXY3w#point', inClaude=()=>!!window.claude;
@@ -1704,10 +1713,11 @@ function listValues(){ const t=jd(), sun=view==='sky'?S.sunEq(t):0; for(const r 
 // where you are, for SKY
 function placeForm(){ return `<h3>LOOKING UP FROM</h3><div class="row"><select id="city" aria-label="City">${C.CITIES.map(c=>`<option${c[0]===here.name?' selected':''}>${c[0]}</option>`).join('')}${C.CITIES.some(c=>c[0]===here.name)?'':'<option selected>My spot</option>'}</select><input id="lat" inputmode="decimal" style="flex:1" aria-label="Latitude" value="${here.lat}"><input id="lon" inputmode="decimal" style="flex:1" aria-label="Longitude" value="${here.lon}"><button id="setp">SET</button></div>`; }
 function bindPlace(){ if(!$('city')) return; $('city').onchange=e=>{ const c=C.CITIES.find(c=>c[0]===e.target.value); if(c) setHere(c[0],c[1],c[2]); }; $('setp').onclick=()=>{ const a=parseFloat($('lat').value),b=parseFloat($('lon').value); if(Math.abs(a)<=90&&Math.abs(b)<=180) setHere('My spot',a,b); else $('setp').textContent='CHECK NUMBERS'; }; }
-let placeMode=store.get('pmode',store.get('here',null)?'manual':'auto'), locMsg='', located=false;
+const introSt={};
+let placeMode=store.get('pmode',store.get('here',null)?'manual':'auto'), locMsg='', locErr=0, located=false, intro=false;
 const knowPlace=()=>placeMode==='manual'||located, spot=()=>/ spot$/i.test(here.name)?'here':here.name;
 function locate(){ // ask the device; Claude does not pass location to pages, so there it stays a guess from the clock
-  if(inClaude()||!navigator.geolocation) return; locMsg='Finding you\u2026'; navigator.geolocation.getCurrentPosition(p=>{ located=true; locMsg='Using this device\u2019s location.'; setHere('Your spot',+p.coords.latitude.toFixed(3),+p.coords.longitude.toFixed(3),true); },e=>{ locMsg=e.code===1?'Location is switched off for this app, so pick your town instead.':'This device could not find itself. Try again, or pick your town.'; if(aim&&skyTab==='place') list(); aimUI(); },{maximumAge:6e5,timeout:15000}); }
+  if(inClaude()||!navigator.geolocation) return Promise.resolve(false); locMsg='Finding you\u2026'; return new Promise(done=>navigator.geolocation.getCurrentPosition(p=>{ located=true; locMsg='Using this device\u2019s location.'; setHere('Your spot',+p.coords.latitude.toFixed(3),+p.coords.longitude.toFixed(3),true); done(true); if(intro&&!introSt.place) introUI(); },e=>{ locErr=e.code; locMsg=e.code===1?'Location is switched off for this app, so pick your town instead.':'This device could not find itself. Try again, or pick your town.'; if(aim&&skyTab==='place') list(); aimUI(); done(false); },{maximumAge:6e5,timeout:15000})); }
 if(placeMode==='auto'&&navigator.permissions&&navigator.permissions.query) navigator.permissions.query({name:'geolocation'}).then(p=>{ if(p.state==='granted') locate(); }).catch(()=>{});
 function setHere(name,lat,lon,auto){ placeMode=auto?'auto':'manual'; store.set('pmode',placeMode); here={name,lat,lon}; store.set('here',auto?null:here); passKey=nightKey=bestKey=riseKey=''; list(); if(aim) aimUI(); }
 let passKey='',passOut='';
@@ -1856,6 +1866,26 @@ addEventListener('keydown',e=>{ if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName
 // the tiny window
 const RACE=['v1','v2','p10','p11','nh','3i','2i','1i','s25544','moon'];
 $('m-next').onclick=()=>{ sel=RACE[(RACE.indexOf(sel)+1)%RACE.length]; const v=sel==='s25544'?'earth':sel==='moon'?'solar':'deep'; if(v!==view){ const k=sel; go(v); sel=k; } if(sel==='moon') { enter('earth'); sel='moon'; } if(v==='earth') pick(sel); };
+
+// ---- the opening screen: what the app needs, why, then straight into calibrating ----------------
+const hasCompass=()=>!!window.DeviceOrientationEvent&&matchMedia('(pointer:coarse)').matches;
+const NEED={motion:['MOTION AND COMPASS','So it knows which way you are pointing the phone. Without it, it cannot steer you to anything.'],place:['LOCATION','The sky is different from every place. This is used on your phone only and is not sent anywhere.'],camera:['CAMERA','Only while calibrating, so you can line up the Sun or Moon on the screen. Nothing is recorded. Your phone asks when you pick one.']};
+function introUI(phase){
+  const first=!store.get('intro',0), ph=hasCompass(), rows=(ph?['motion','place','camera']:['place']).filter(k=>phase==='failed'?introSt[k]:first||phase||(k==='place'?!knowPlace():k==='motion'&&typeof DeviceOrientationEvent.requestPermission==='function')), mark={ok:'YES',no:'NO',wait:'\u2026'};
+  $('intro').innerHTML=`<div><h2 id="i-h">${!ph?'WELCOME TO ORRERY':first?'FIRST, LET\u2019S CALIBRATE':'CALIBRATE THE COMPASS'}</h2><p>${!ph?'It shows the sky as it is above you right now, so it needs one thing.':first?'A phone\u2019s compass is often wrong, sometimes by a lot. Show it one thing it knows, such as the Sun, the Moon or a bright star, and it can point you to everything else.':'It has to be set again each time you open the app. Show it the Sun, the Moon or a bright star.'}</p>`+
+   (rows.length?`<h3>${phase==='asking'?'SAY YES WHEN YOUR PHONE ASKS':phase==='failed'?'WHAT YOUR PHONE SAID':'IT WILL ASK FOR'}</h3><ul>${rows.map(k=>`<li><b>${NEED[k][0]}</b>${introSt[k]?`<em class="${introSt[k]}">${mark[introSt[k]]}</em>`:''}${phase==='failed'?'':`<span>${NEED[k][1]}</span>`}</li>`).join('')}</ul>`:'')+
+   (phase==='failed'?`<p class="bad">${introSt.motion==='no'?(sens.ask==='denied'?'Motion was refused, so the compass cannot run. Close the app completely, open it again and say yes.':'This device did not send any compass readings. You can still look around by dragging.'):''} ${introSt.place==='no'?(locErr===1?'Location is off for this app. Turn it on in your phone\u2019s settings, or pick your town under PLACE.':'It could not find you. Pick your town under PLACE.'):''}</p>`:'')+
+   `<div class="row">${phase==='asking'?'':phase==='failed'?`<button data-i="on" class="go">CARRY ON</button><button data-i="go">TRY AGAIN</button>`:`<button data-i="go" class="go">${ph?(first?'ALLOW AND CALIBRATE':'CALIBRATE'):'ALLOW LOCATION'}</button><button data-i="skip">${ph?'JUST LOOK AROUND':'NOT NOW'}</button>`}</div>${ph&&!first&&!phase?'<button data-i="never" class="quiet">Stop asking when I open it</button>':''}</div>`;
+  $('intro').hidden=false; const b=$('intro').querySelector('.go'); if(b) b.focus({preventScroll:true}); }
+function introClose(){ intro=false; $('intro').hidden=true; store.set('intro',1); }
+async function introGo(){ const ph=hasCompass(), nap=ms=>new Promise(f=>setTimeout(f,ms)); introSt.motion=ph?'wait':''; introSt.place=''; let asked=null;
+  if(ph){ sens.ask='wait'; asked=startSensors(); } introUI('asking'); // the phone only shows the motion question if it is asked during the tap itself
+  if(ph){ await asked; for(let i=0;i<30&&!sens.live&&sens.ask==='wait';i++) await nap(100); introSt.motion=sens.live?'ok':'no'; }
+  if(placeMode==='manual') introSt.place='ok'; else { introSt.place='wait'; introUI('asking'); introSt.place=await locate()?'ok':'no'; }
+  if(introSt.motion==='no'||introSt.place==='no') return introUI('failed'); introUI('asking'); await nap(500); introOn(); }
+function introOn(){ introClose(); goAim(); if(sens.live){ sens.cal='menu'; sens.msg=''; aimUI(); } if(!DEEP.st.ready) DEEP.load().then(()=>aimUI()).catch(()=>{}); }
+$('intro').onclick=e=>{ const b=e.target.closest('[data-i]'); if(!b) return; const k=b.dataset.i; if(k==='go') introGo(); if(k==='on') introOn(); if(k==='never') store.set('nointro',1); if(k==='skip'||k==='never') introClose(); };
+if(window.ORRERY_SOLO&&!store.get('nointro',0)&&(hasCompass()||!store.get('intro',0)&&placeMode==='auto')){ intro=true; introUI(); }
 
 window.ORRERY={calBodies,DEEP,look,whereIs,target,takeThere,conAt,findBar,best,subject,title,zoomTo,unzoom,goAim,onTilt,sens,setHere,aimUI,esc,store,O,S,C,dist,light,fromEarth,refresh(){ passKey=''; orbCache={}; if(!setup){ card(); list(); } chips(); notes(); },get here(){return here;},get sel(){return sel;},go,pick,cams,T,set(k){ sel=k; }};
 new ResizeObserver(()=>{ resize(); }).observe(stage); resize();
