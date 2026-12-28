@@ -1,0 +1,9 @@
+ORRERY - where everything comes from
+
+Nebulae, clusters, galaxies, pulsars, quasars, planet-hosting stars, meteor showers, supernovae, novae, extra asteroids and comets, constellation borders: Stellarium (stellarium.org), GNU GPL version 2 or later. Because of that licence, this package is offered under the same terms: see LICENSE-GPL.txt.
+Faint stars: HYG Database v4.1, David Nash (astronexus.com), CC BY-SA 4.0. Converted to a compact file.
+Bright stars, constellation lines, Milky Way outline: d3-celestial, Olaf Frohn, BSD.
+Surface maps: NASA, USGS and JPL imagery compiled by the Celestia Content project (CC BY and GPL). Coastlines: Natural Earth.
+Spacecraft and moons: NASA JPL Horizons. Asteroids, comets, interstellar objects: JPL Small-Body Database. Satellites: CelesTrak.
+Fonts: Doto, VT323, Barlow Condensed, SIL Open Font License.
+Photographs: each credit and source link is shown with its picture, and all are listed inside index.html. Reduced to grey and dithered here.
