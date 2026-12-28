@@ -1,0 +1,58 @@
+{
+ "id": "./",
+ "name": "Orrery",
+ "short_name": "Orrery",
+ "description": "Retro space tracker and 3D star finder: search 30,000 objects and be pointed to them.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#07080b",
+ "theme_color": "#07080b",
+ "categories": [
+  "education",
+  "science"
+ ],
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Point me to it",
+   "url": "./#point"
+  },
+  {
+   "name": "Solar system",
+   "url": "./#solar"
+  }
+ ],
+ "screenshots": [
+  {
+   "src": "screen-wide.png",
+   "sizes": "1400x860",
+   "type": "image/png",
+   "form_factor": "wide"
+  },
+  {
+   "src": "screen-phone.png",
+   "sizes": "780x1600",
+   "type": "image/png",
+   "form_factor": "narrow"
+  }
+ ]
+}
