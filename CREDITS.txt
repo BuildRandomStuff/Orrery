@@ -3,9 +3,8 @@ ORRERY - where everything comes from
 Nebulae, clusters, galaxies, pulsars, quasars, planet-hosting stars, meteor showers, supernovae, novae, extra asteroids and comets, constellation borders: Stellarium (stellarium.org), GNU GPL version 2 or later. Because of that licence, this package is offered under the same terms: see LICENSE-GPL.txt.
 Faint stars: HYG Database v4.1, David Nash (astronexus.com), CC BY-SA 4.0. Converted to a compact file.
 Bright stars, constellation lines, Milky Way outline: d3-celestial, Olaf Frohn, BSD.
-Milky Way glow (img/milkyway.jpg): painted for this app by tools/bake_milkyway.py from the outline and the nebula positions above. It is an illustration, not a photograph.
-Eclipses, rise and set times, conjunctions and Moon phases: Astronomy Engine 2.1.19, Don Cross, MIT licence. The licence text is at the top of js/vendor/astronomy.min.js.
+The glowing Milky Way in the SKY view was painted for this app from that outline and the star and nebula positions above. It is a picture, not a photograph.
 Surface maps: NASA, USGS and JPL imagery compiled by the Celestia Content project (CC BY and GPL). Coastlines: Natural Earth.
 Spacecraft and moons: NASA JPL Horizons. Asteroids, comets, interstellar objects: JPL Small-Body Database. Satellites: CelesTrak.
-Fonts: Doto, VT323, Barlow, Barlow Condensed, SIL Open Font License.
-Photographs: each credit and source link is shown with its picture, and all are listed in data/photos.js. Reduced to brightness only, then tinted by type of object and dithered here. The colours are the app's, not the sky's: follow the link beside any picture to see the original in true colour.
+Fonts: Doto, VT323, Barlow Condensed, SIL Open Font License.
+Photographs: each credit and source link is shown with its picture, and all are listed inside index.html. Reduced to grey and dithered here. In the SKY view the app adds the colour.
