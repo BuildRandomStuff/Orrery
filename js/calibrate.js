@@ -16,6 +16,9 @@
 // magnetism from true north. Seeing the Sun or the Moon settles it completely, and
 // also teaches the filter how wrong the magnet is here, so that afterwards the
 // magnet can hold back the gyro's slow drift.
+//
+// What it learns about the phone's own magnetism is kept between visits (keep and
+// recall), so it only has to be learned once.
 // =====================================================================
 (root => {
 const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
@@ -45,8 +48,12 @@ function Filter() {
     // facing: which way the phone points, to keep track of how much of the horizon has been covered.
     magnet(offset, axes, sigma, now, facing) {
       step(now);
-      if (!started) { x[0] = wrap(offset); P[0][0] = sigma ** 2 + 14 ** 2; started = true; return true; }
-      const h = [1, 1, axes[0], axes[1], axes[2]], off = wrap(offset - h.reduce((s, v, i) => s + v * x[i], 0));
+      const h = [1, 1, axes[0], axes[1], axes[2]];
+      if (!started) {
+        started = true; if (P[2][2] + P[3][3] + P[4][4] > 3 * 6 ** 2) { x[0] = wrap(offset); P[0][0] = sigma ** 2 + 14 ** 2; return true; }
+        x[0] = wrap(offset - h.reduce((s, v, i) => s + (i ? v * x[i] : 0), 0)); P[0][0] = 180 ** 2; learn(h, 0, sigma ** 2); return true; // the phone's own magnetism is known, so north follows at once
+      }
+      const off = wrap(offset - h.reduce((s, v, i) => s + v * x[i], 0));
       const spread = Math.sqrt(h.reduce((s, v, i) => s + v * h.reduce((q, w, j) => q + w * P[i][j], 0), 0) + sigma ** 2);
       if (Math.abs(off) > Math.max(4 * spread, 14)) {  // a fridge, a car, a railing: do not believe it, unless it goes on and on
         if (++missed > 80 && !fixes) { for (let i = 2; i < N; i++) P[i][i] = PRIOR[i]; P[0][0] += 20 ** 2; missed = 0; }
@@ -65,6 +72,14 @@ function Filter() {
     },
     tick: step,
     lost() { P[0][0] = 180 ** 2; for (let i = 1; i < N; i++) P[0][i] = P[i][0] = 0; started = false; lastFix = null; fixes = 0; }, // the gyro started again from nothing
+    keep() { return { x: x.slice(1), p: P.slice(1).map(r => r.slice(1)) }; },
+    // last visit's knowledge of this phone, trusted a little less than it was then: a new case or a nearby speaker may have changed it
+    recall(s, days) {
+      if (!s || !Array.isArray(s.x) || s.x.length !== 4 || !Array.isArray(s.p) || s.p.length !== 4 || ![...s.x, ...s.p.flat()].every(Number.isFinite) || s.p.flat().length !== 16 || s.x.some(v => Math.abs(v) > 60)) return false;
+      const more = 2.2 ** 2 + Math.min(60, Math.max(0, days)) * .4; if (s.p.some((r, i) => r[i] < 0 || r[i] + more > PRIOR[i + 1] * 1.5 && i)) return false;
+      for (let i = 0; i < 4; i++) { x[i + 1] = s.x[i]; for (let j = 0; j < 4; j++) P[i + 1][j + 1] = s.p[i][j] + (i === j ? (i ? more : .25) : 0); P[0][i + 1] = P[i + 1][0] = 0; }
+      return true;
+    },
     shift(d) { x[0] = wrap(x[0] + d); },
     seed(offset, sigma) { x[0] = wrap(offset); P[0][0] = sigma ** 2; for (let i = 1; i < N; i++) P[0][i] = P[i][0] = 0; started = true; },
     get offset() { return x[0]; }, get ready() { return started; }, get sigma() { return started ? Math.sqrt(Math.max(0, P[0][0])) : 180; },
@@ -124,7 +139,7 @@ function Watcher() {
     // az alt: where the body truly is; expect sigma: the filter's current idea of north and how sure it is
     see(s, now) {
       const [alt, brg] = ray(s, lens), miss = alt - s.alt, off = wrap(s.az - brg);
-      if (Math.abs(miss) > 5 || s.sigma < 60 && Math.abs(wrap(off - s.expect)) > Math.max(20, 3.5 * s.sigma)) { S = S.filter(q => now - q.now < 1.2); if (S.length < 3) S = []; return { ok: false, why: Math.abs(miss) > 5 ? 'height' : 'compass', miss }; }
+      if (Math.abs(miss) > (s.strict ? 3.5 : 5) || s.sigma < 60 && Math.abs(wrap(off - s.expect)) > Math.max(20, 3.5 * s.sigma)) { S = S.filter(q => now - q.now < 1.2); if (S.length < 3) S = []; return { ok: false, why: Math.abs(miss) > (s.strict ? 3.5 : 5) ? 'height' : 'compass', miss }; }
       S.push({ ...s, now }); S = S.filter(q => now - q.now < 6).slice(-60);
       const ys = S.map(q => q.y / q.focal), wide = Math.max(...ys) - Math.min(...ys);
       if (S.length >= 14 && wide > .16) { let bk = lens, be = 1e9; for (let k = .75; k <= 1.35; k += .01) { const m = S.map(q => ray(q, k)[0] - q.alt), a = m.reduce((p, v) => p + v, 0) / m.length, e = m.reduce((p, v) => p + (v - a) ** 2, 0) / m.length + spread(S.map(q => wrap(q.az - ray(q, k)[1])))[1] ** 2 + a * a * .02; if (e < be) { be = e; bk = k; } } lens += (bk - lens) * .35; }

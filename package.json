@@ -7,6 +7,6 @@
   "scripts": {
     "start": "python3 -m http.server 8123",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/app.browser.cjs && node tests/phone.browser.cjs"
+    "test:browser": "node tests/app.browser.cjs && node tests/review.browser.cjs && node tests/guide.browser.cjs && node tests/phone.browser.cjs"
   }
 }

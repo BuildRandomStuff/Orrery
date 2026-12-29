@@ -96,3 +96,17 @@ function film({ lens = 1, lamp = null, sigma = 12, wrong = 9 }) {
 test('locks on to the Sun to within a degree', () => { const f = film({}); assert.ok(f.out); assert.ok(Math.abs(wrap(f.out.offset - f.zero)) < .8, String(f.out.offset - f.zero)); });
 test('learns how wide the camera sees', () => { for (const lens of [.86, 1.18]) { const f = film({ lens }); assert.ok(f.out); assert.ok(Math.abs(f.lens - lens) < .09, `${lens} read as ${f.lens.toFixed(2)}`); assert.ok(Math.abs(wrap(f.out.offset - f.zero)) < 1.2); } });
 test('does not take a street lamp for the Moon', () => { assert.equal(film({ lamp: [220, 20] }).out, null); assert.equal(film({ lamp: [265, 33], sigma: 4, wrong: 2 }).out, null); });
+test('it remembers the phone, so the next visit starts out right', () => {
+  let cold = 0, warm = 0, worst = 0, claims = 0; const n = 40;
+  for (let s = 1; s <= n; s++) {
+    const r = random(s * 613), iron = [0, 0, 0].map(() => gauss(r) * 9), first = phone({ seed: s, iron }).run(3, still).run(16, sweep), saved = JSON.parse(JSON.stringify(first.F.keep()));
+    const later = iron.map(v => v + gauss(r) * 2), a = phone({ seed: s + 500, iron: later, zero: -120 }).run(3, still), b = phone({ seed: s + 500, iron: later, zero: -120 }); assert.ok(b.F.recall(saved, 3)); b.run(3, still);
+    cold += a.error / n; warm += b.error / n; worst = Math.max(worst, b.error); claims += b.F.sigma / n; assert.ok(b.error < 4 * b.F.sigma, `${b.error.toFixed(1)} off but claims ${b.F.sigma.toFixed(1)}`);
+  }
+  console.log(`  three seconds after opening: ${cold.toFixed(1)}\u00b0 off without memory, ${warm.toFixed(1)}\u00b0 with it (worst ${worst.toFixed(1)}\u00b0, claims \u00b1${claims.toFixed(1)}\u00b0)`); assert.ok(warm < 3 && warm < cold * .4, `${cold.toFixed(1)} to ${warm.toFixed(1)}`);
+});
+test('a wrong memory, such as from before a new magnetic case, is unlearned', () => {
+  let worst = 0; for (let s = 1; s <= 30; s++) { const r = random(s * 419), old = [0, 0, 0].map(() => gauss(r) * 9), p = phone({ seed: s, iron: old }).run(3, still).run(16, sweep), q = phone({ seed: s + 90, iron: [0, 0, 0].map(() => gauss(r) * 12), zero: 10 }); q.F.recall(p.F.keep(), 1); q.run(3, still).run(16, sweep).run(16, sweep); worst = Math.max(worst, q.error); }
+  console.log(`  after two looks around with a new case: worst ${worst.toFixed(1)}\u00b0`); assert.ok(worst < 6, 'worst ' + worst.toFixed(1));
+});
+test('nonsense in storage is refused', () => { const F = Filter(); for (const bad of [null, {}, { x: [1, 2], p: [] }, { x: [1, 2, 3, 'a'], p: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]] }, { x: [0, 99, 0, 0], p: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]] }]) assert.equal(F.recall(bad, 0), false); });

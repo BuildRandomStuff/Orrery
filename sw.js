@@ -1,8 +1,8 @@
 // Lets Orrery open without a connection. Online, it always loads the newest version first.
 // Add new files to one of the two lists below (tests/files.test.mjs checks that none is missing).
-const C = 'orrery-3';
+const C = 'orrery-4';
 const APP = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'css/orrery.css',
-  'js/vendor/astronomy.min.js', 'js/catalogue.js', 'js/patterns.js', 'js/minor.js', 'js/orbits.js', 'js/models.js', 'js/calibrate.js', 'js/almanac.js', 'js/backdrop.js', 'js/deep.js', 'js/app.js', 'js/setup.js', 'js/pages.js',
+  'js/vendor/astronomy.min.js', 'js/catalogue.js', 'js/patterns.js', 'js/minor.js', 'js/orbits.js', 'js/models.js', 'js/calibrate.js', 'js/almanac.js', 'js/backdrop.js', 'js/deep.js', 'js/app.js', 'js/setup.js', 'js/guide.js','js/review.js','js/pages.js',
   'fonts/doto-latin-700-normal.woff2', 'fonts/doto-latin-900-normal.woff2', 'fonts/vt323-latin-400-normal.woff2', 'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-300-normal.woff2'];
 const PICTURES = ['img/milkyway.jpg', 'data/deep.js', 'data/stars9.js', 'data/photos.js', 'data/photos1.jpg', 'data/photos2.jpg', 'data/photos3.jpg', 'data/photos4.jpg', 'data/milkyway.jpg', 'data/voyager.html',
   ...['callisto', 'ceres', 'dione', 'earth', 'enceladus', 'europa', 'ganymede', 'iapetus', 'io', 'jupiter', 'mars', 'mercury', 'mimas', 'moon', 'neptune', 'rhea', 'saturn', 'tethys', 'titan', 'venus', 'vesta'].map(n => `img/maps/${n}.jpg`)];

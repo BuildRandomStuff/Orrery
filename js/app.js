@@ -378,7 +378,7 @@ const SKYV=window.STARS.map(s=>({v:S.toEc(S.fromRD(s[0],s[1])),e:S.fromRD(s[0],s
 const ROVER={percy:'PERSEVERANCE',curiosity:'CURIOSITY'};
 function snap(){ return {l:lum.slice(),c:col.slice(),r:rich.slice(),w:W,h:H}; }
 function hitPt(id){ const h=hits.find(h=>h.id===id); return h?[h.x/PX,h.y/PX]:[W/2,visH()/2]; }
-function zoomTo(id){ if(page){ closePage(); go(S.SBY[id]?'earth':'sky'); if(aim) sel=id; }
+function zoomTo(id){ did('zoom'); if(page){ closePage(); go(S.SBY[id]?'earth':'sky'); if(aim) sel=id; }
   const o=subject(id);
   if(o.kind==='site'){ if(view!=='worlds'||world!==o.world){ setWorld(o.world); sel=id; go('worlds'); } sel=id; centerSite(); if(!wGlobe){ flat.worlds.z=Math.max(flat.worlds.z,phone()?5:4.5); flat.worlds.y=o.lat; } else preset(cams.worlds,.62); card(); mark(); if(phone()){ document.body.classList.add('half'); $('panel').scrollTop=0; sheet(true); if(!wGlobe){ const z=flatFrame(flat.worlds).z; flat.worlds.y=o.lat-(H/2-visH()/2)/z; } } return; }
   if(ROVER[id]){ return zoomTo('site:mars:'+C.SITES.mars.findIndex(s=>s[2]===ROVER[id])); }
@@ -537,20 +537,21 @@ function calBodies(){ const t=jd(), out=[], a=id=>whereIs(subject(id),t)[0], sn=
 const lamp=()=>{ const t=jd(), sn=whereIs(O.sun,t)[0]; return sn>3?'sun':whereIs(O.moon,t)[0]>6&&moonNow(t).lit>.12?'moon':null; }; // what the camera could find by itself just now
 async function camOn(){ if(camStream) return true; if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return false;
   try{ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false}); const v=$('cam'); v.srcObject=camStream; v.hidden=false; await v.play().catch(()=>{}); document.body.classList.add('camon'); return true; }catch(_){ camStream=null; return false; } }
-function camOff(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } ar=false; watch.clear(); sens.spot=null; $('spot').hidden=true; $('cam').srcObject=null; $('cam').hidden=true; document.body.classList.remove('camon','ar'); }
-async function calStart(id){ sens.calId=id; sens.force=false; sens.msg=''; sens.cal='aim'; watch.clear(); ar=false; document.body.classList.remove('ar'); aimUI(); const ok=await camOn(); if(sens.cal!=='aim') return camOff(); if(!ok&&id==='sun') sens.cal='shadow'; aimUI(); }
-async function arToggle(){ if(ar){ camOff(); return aimUI(); } if(!await camOn()){ sens.msg='The camera is not available. Allow it for this site in your browser\u2019s settings.'; return aimUI(); } ar=true; look.fov0=look.fov; document.body.classList.add('ar'); aimUI(); }
+function camOff(){ auto.id=null; document.body.classList.remove('peek'); if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } ar=false; watch.clear(); sens.spot=null; $('spot').hidden=true; $('cam').srcObject=null; $('cam').hidden=true; document.body.classList.remove('camon','ar'); }
+async function calStart(id){ if(auto.id) camOff(); sens.calId=id; sens.force=false; sens.msg=''; sens.cal='aim'; watch.clear(); ar=false; document.body.classList.remove('ar'); aimUI(); const ok=await camOn(); if(sens.cal!=='aim') return camOff(); if(!ok&&id==='sun') sens.cal='shadow'; aimUI(); }
+async function arToggle(){ if(auto.id) camOff(); if(ar){ camOff(); return aimUI(); } if(!await camOn()){ sens.msg='The camera is not available. Allow it for this site in your browser\u2019s settings.'; return aimUI(); } ar=true; look.fov0=look.fov; document.body.classList.add('ar'); aimUI(); }
 function lensPx(){ const v=$('cam'),w=v.videoWidth,h=v.videoHeight; if(!w) return null; const fit=Math.max(CW/w,CH/h); return {fit,focal:Math.max(w,h)/2/Math.tan(LENS/2*D2R)/watch.lens*fit}; } // screen pixels per radian at the middle of the picture
 function watchSky(now){ // look for the Sun or Moon in the camera picture, a few times a second
-  if(!camStream||!(ar||sens.cal==='aim')||!sens.now||now-sens.frameT<115) return; sens.frameT=now; const v=$('cam'); if(v.readyState<2||!v.videoWidth) return;
-  const t=jd(), id=sens.cal==='aim'?sens.calId:lamp(); if(!id) return; const k=160/Math.max(v.videoWidth,v.videoHeight), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
+  if(!camStream||!(ar||sens.cal==='aim'||auto.id)||!sens.now||now-sens.frameT<115) return; sens.frameT=now; const v=$('cam'); if(v.readyState<2||!v.videoWidth) return;
+  const t=jd(), id=sens.cal==='aim'?sens.calId:auto.id||lamp(); if(!id) return; const k=160/Math.max(v.videoWidth,v.videoHeight), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
   if(!eyeC){ eyeC=document.createElement('canvas'); eyeG=eyeC.getContext('2d',{willReadFrequently:true}); } if(eyeC.width!==w||eyeC.height!==h){ eyeC.width=w; eyeC.height=h; } eyeG.drawImage(v,0,0,w,h);
   const d=eyeG.getImageData(0,0,w,h).data, px=new Uint8Array(w*h); for(let i=0;i<px.length;i++) px[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
   const b=CAL.findLight(px,w,h,LENS*watch.lens,id==='sun'?'sun':'moon'), pos=whereIs(subject(id),t); if(!b||sens.spin>16){ if(!b&&sens.spot&&now-sens.spot.t>600){ sens.spot=null; watch.clear(); } if(b) sens.spot={x:b.x/k,y:b.y/k,part:0,t:now,fast:true}; return showSpot(); }
-  const r=watch.see({f:sens.now.f,r:sens.now.r,u:sens.now.u,x:b.x,y:b.y,focal:80/Math.tan(LENS/2*D2R),az:pos[1],alt:air(pos[0])-0,expect:north.ready?north.offset:0,sigma:north.ready?Math.max(sure(),4):180},now/1000);
+  const r=watch.see({f:sens.now.f,r:sens.now.r,u:sens.now.u,x:b.x,y:b.y,focal:80/Math.tan(LENS/2*D2R),az:pos[1],alt:air(pos[0])-0,expect:north.ready?north.offset:0,sigma:north.ready?Math.max(sure(),4):180,strict:!!auto.id},now/1000);
   sens.spot={x:b.x/k,y:b.y/k,part:r.ok?r.part:0,t:now,why:r.ok?'':r.why}; showSpot(); if(!r.done) return;
-  const off=north.fix(r.offset,r.sigma,now/1000); sens.tilt=clamp(r.tilt,-4,4); sens.rough=false; store.set('lens',watch.lens); watch.clear(); if(sens.cal==='aim'){ try{ navigator.vibrate&&navigator.vibrate([30,50,30,50,140]); }catch(_){} const keep=ar; sel=id; store.set('aimsel',sel); calDone(off); show(); if(keep) arToggle(); } }
-function showSpot(){ const e=$('spot'), q=sens.spot, l=q&&lensPx(); e.hidden=!l||!!ar&&!(q.part>.2); if(!l) return; e.style.transform=`translate(${CW/2+q.x*l.fit}px,${CH/2-q.y*l.fit}px)`; e.style.setProperty('--p',Math.round(q.part*100)); e.classList.toggle('no',!!q.why);
+  if(auto.id&&Math.abs(CAL.wrap(r.offset-north.offset))>Math.max(6,2.5*sure())) return autoEnd(false); // nobody is watching this one, so it has to be believable
+  const off=north.fix(r.offset,r.sigma,now/1000); sens.tilt=clamp(r.tilt,-4,4); sens.rough=false; store.set('lens',watch.lens); watch.clear(); if(auto.id) return autoEnd(true,off); if(sens.cal==='aim'){ try{ navigator.vibrate&&navigator.vibrate([30,50,30,50,140]); }catch(_){} const keep=ar; sel=id; store.set('aimsel',sel); calDone(off); show(); if(keep) arToggle(); } }
+function showSpot(){ const e=$('spot'), q=sens.spot, l=q&&lensPx(); e.hidden=!l||!!auto.id||!!ar&&!(q.part>.2); if(!l) return; e.style.transform=`translate(${CW/2+q.x*l.fit}px,${CH/2-q.y*l.fit}px)`; e.style.setProperty('--p',Math.round(q.part*100)); e.classList.toggle('no',!!q.why);
   if(sens.cal==='aim'){ const m=q.fast?'Hold still\u2026':q.why==='height'?'That light is at the wrong height. Try the real one.':q.why?'That light is in the wrong place. Try the real one.':q.part?'Got it. Hold still\u2026':''; if(m&&$('a-help').textContent!==m) $('a-help').textContent=m; } }
 function calDone(off){ const d=off===null?0:Math.abs(Math.round(off)); calEnd('Locked on. '+(d>2?'The compass was '+d+'\u00b0 off, and now it is not.':'It was already spot on.')+' It keeps itself true from here.'); }
 function calEnd(msg){ camOff(); sens.cal=null; sens.force=false; sens.msg=msg||''; aimUI(); if(msg) setTimeout(()=>{ if(sens.msg===msg){ sens.msg=''; aimUI(); } },8000); }
@@ -564,13 +565,50 @@ function calUI(B2){ const c=sens.cal, id=sens.calId, nm=id==='sun'?'the Sun':id=
   if(c==='north'){ B2('cal-set','SET','go'); B2('cal-x','CANCEL'); return 'Lay the phone flat with its top edge pointing true north, for example along a north-south street on a map. Then press SET.'; }
   if(c==='drag'){ B2('cal-done','DONE','go'); B2('cal-x','CANCEL'); return 'Point the phone at something you recognise, such as the Moon or a star pattern. Drag the picture sideways until it matches, then press DONE.'; } return ''; }
 function drawCalCard(){ const cx=W/2,y1=$('a-bot').offsetTop/PX-12,y0=20,sh=sens.cal==='shadow',c=sh?1:2; if(sh){ const by=y1-10; disc(cx,by,4,1,1); ring(cx,by,8,1,1); for(let y=y0;y<by-8;y++) for(const k of[-1,0,1]) put(cx+k,y,1,1); arrow(cx,y0+4,0,-1,16,1); tag(cx,by-(by-y0)/2,'SHADOW GOES THIS WAY',1,12,null,{r:6}); tag(cx,by,'PEN HERE',1,11,null,{r:20}); } else { arrow(cx,(y0+y1)/2,0,-1,Math.min(50,(y1-y0)*.4),c); tag(cx,y0+8,'NORTH',2,12,null,{mid:1}); } }
-async function startSensors(quiet){ // quiet: just listen. Android sends readings without being asked; an iPhone stays silent until a button is tapped
+async function startSensors(quiet,ask=!quiet){ // quiet: just listen. Android sends readings without being asked; an iPhone stays silent until a button is tapped
   const D=window.DeviceOrientationEvent, M=window.DeviceMotionEvent; sens.msg=''; store.set('aimsel',sel); if(!T.live&&!quiet){ T.live=true; T.k=0; }
   if(!D){ sens.ask='none'; return aimUI(); }
-  if(!quiet) try{ const asks=[D,M].filter(x=>x&&typeof x.requestPermission==='function').map(x=>x.requestPermission()); if(asks.length){ const r=await Promise.allSettled(asks); if(!r.some(x=>x.value==='granted')){ sens.ask=r.some(x=>x.value==='denied')?'denied':'none'; return aimUI(); } } }catch(_){ sens.ask='none'; return aimUI(); }
-  addEventListener('deviceorientationabsolute',onTilt); addEventListener('deviceorientation',onTilt); sens.ask='wait'; aimUI(); setTimeout(()=>{ if(!sens.live){ stopSensors(); sens.ask=quiet&&typeof D.requestPermission==='function'?'tap':'none'; aimUI(); } },quiet?1400:2500);
+  if(ask) try{ const asks=[D,M].filter(x=>x&&typeof x.requestPermission==='function').map(x=>x.requestPermission()); if(asks.length){ const r=await Promise.allSettled(asks); if(!r.some(x=>x.value==='granted')){ sens.ask=r.some(x=>x.value==='denied')?'denied':'none'; return aimUI(); } } }catch(_){ sens.ask='none'; return aimUI(); }
+  if(auto.on&&!auto.recalled){ auto.recalled=true; const m=store.get('iron',null); if(m&&m.s) north.recall(m.s,(Date.now()-m.at)/864e5); }
+  addEventListener('deviceorientationabsolute',onTilt); addEventListener('deviceorientation',onTilt); sens.ask='wait'; aimUI(); setTimeout(()=>{ if(!sens.live){ stopSensors(); sens.ask=quiet&&typeof D.requestPermission==='function'?'tap':'none'; aimUI(); } else store.set('moved',1); },quiet?1400:2500);
 }
 function stopSensors(){ removeEventListener('deviceorientationabsolute',onTilt); removeEventListener('deviceorientation',onTilt); if(sens.f){ look.alt=Math.max(20,Math.asin(clamp(sens.f[2],-1,1))/D2R); look.az=S.mod(Math.atan2(sens.f[0],sens.f[1])/D2R,360); } camOff(); sens.live=false; sens.f=sens.u=sens.g=null; sens.yaw=null; sens.base=null; sens.rough=false; sens.tilt=0; sens.raw={}; sens.cal=null; north.lost(); }
+// ---- calibrating without being asked ------------------------------------------------------------
+// 1. What was learned about this phone last time is put back the moment the compass starts.
+// 2. If that is not enough, a ring asks for one slow turn. It fills up and goes away by itself.
+// 3. When the Sun or the Moon happens to be in front of the phone, the camera opens unseen for a few seconds, lines up on it and closes.
+//    That needs a yes, once. No picture is kept, shown to anyone or sent anywhere.
+const auto={on:store.get('auto',1),cam:store.get('autocam',null),id:null,t0:0,out:0,next:0,fails:0,saved:0,sweep:0,s0:9,done:0,ask:null,askT:0,recalled:false,seen:0};
+const did=k=>{ const d=store.get('did',{}); if(!d[k]){ d[k]=Date.now(); store.set('did',d); } };
+function autoStep(now){
+  if(!auto.on||!aim||page||zoom||sens.cal||!pointed()||sens.rough){ if(auto.id) camOff(); return sweepUI(now); }
+  const s=sure(); if(!auto.seen) auto.seen=now; if(s<3.5) did('aim');
+  if(sens.base==='rel'&&s<3.2&&(north.turned>.4||north.fixes)&&now-auto.saved>15000){ auto.saved=now; store.set('iron',{at:Date.now(),s:north.keep()}); }
+  if(auto.sweep===0&&now-auto.seen>1500&&s>5&&!north.fixes&&sens.base==='rel'){ auto.sweep=1; auto.s0=Math.max(s,6); aimUI(); }
+  if(auto.sweep===1&&(s<3.3||north.fixes)){ auto.sweep=2; auto.done=now; store.set('iron',{at:Date.now(),s:north.keep()}); try{ navigator.vibrate&&navigator.vibrate([30,50,120]); }catch(_){} say4('Tuned. It will remember this phone from now on.',6000); }
+  sweepUI(now);
+  const id=T.live&&!ar?lamp():null, w=id&&whereIs(O[id],jd()), f=sens.f, falt=Math.asin(clamp(f[2],-1,1))/D2R;
+  const due=!north.fixes||s>1.6||now/1000-north.lastFix>900, hit=!!id&&due&&w[0]>(id==='sun'?6:12)&&(id==='sun'||moonNow(jd()).lit>.2)&&Math.abs(w[0]-falt)<26&&Math.abs(wrap180(w[1]-bearing(f)))*Math.cos(w[0]*D2R)<13+Math.min(18,s*2);
+  if(auto.id){ if(hit) auto.out=0; else if(!auto.out) auto.out=now; if(auto.out&&now-auto.out>2500||now-auto.t0>16000) autoEnd(false); return; }
+  if(document.body.classList.contains('touring')&&auto.cam!==1) return;
+  if(auto.ask){ if(hit) auto.askT=now; else if(now-auto.askT>4000){ auto.ask=null; aimUI(); } return; }
+  if(!hit||now<auto.next||sens.spin>45||auto.sweep===1) return;
+  if(auto.cam===1) autoBegin(id); else if(auto.cam===null){ auto.ask=id; auto.askT=now; aimUI(); }
+}
+let awake=null; async function wake(){ const want=(sens.live&&aim||document.body.classList.contains('touring'))&&!document.hidden; if(want&&!awake&&navigator.wakeLock){ awake='asking'; try{ awake=await navigator.wakeLock.request('screen'); awake.addEventListener('release',()=>{ awake=null; }); }catch(_){ awake=null; } } else if(!want&&awake&&awake.release){ const w=awake; awake=null; w.release().catch(()=>{}); } } setInterval(wake,3000);
+const say4=(m,ms)=>{ sens.msg=m; aimUI(); setTimeout(()=>{ if(sens.msg===m){ sens.msg=''; aimUI(); } },ms); };
+async function autoBegin(id){ auto.id=id; auto.t0=performance.now(); auto.out=0; document.body.classList.add('peek'); watch.clear(); aimUI(); const ok=await camOn(); if(!auto.id){ if(ok&&!ar&&sens.cal!=='aim') camOff(); return; } if(!ok){ camOff(); auto.cam=0; store.set('autocam',0); say4('The camera is not available, so it will tune itself from the way you turn instead.',7000); } else if(auto.cam!==1){ auto.cam=1; store.set('autocam',1); } aimUI(); }
+function autoEnd(ok,off){ const id=auto.id, now=performance.now(); camOff(); if(ok){ auto.fails=0; auto.next=now+60e3; did('sky'); store.set('iron',{at:Date.now(),s:north.keep()}); try{ navigator.vibrate&&navigator.vibrate([30,50,120]); }catch(_){} const d=Math.abs(Math.round(off||0)); say4('Lined itself up on '+(id==='sun'?'the Sun':'the Moon')+(d>1?', a '+d+'\u00b0 correction.':'. It was already right.'),6000); } else { auto.fails++; auto.next=now+Math.min(600e3,20e3*2**auto.fails); aimUI(); } }
+function sweepUI(now){ const e=$('tune'), on=auto.sweep===1&&aim&&!zoom&&!page&&!sens.cal&&pointed()||auto.sweep===2&&now-auto.done<1400&&aim&&!page; if(e.hidden===on){ e.hidden=!on; document.body.classList.toggle('tuning',on); aimUI(); } if(!on) return;
+  const full=auto.sweep===2, v=[...north.sector].join('')+full; if(e.dataset.v!==v){ e.dataset.v=v; const p=full?1:clamp(Math.max(north.turned/.8,(auto.s0-sure())/(auto.s0-3.3)),0,.99); $('t-ring').innerHTML=Array.from(north.sector,(q,i)=>{ const a=(i*15+1.5-90)*D2R,b=(i*15+13.5-90)*D2R,P=(r,z)=>(r*Math.cos(z)).toFixed(2)+' '+(r*Math.sin(z)).toFixed(2); return `<path class="${q||full?'y':''}" d="M${P(44,a)}A44 44 0 0 1 ${P(44,b)}"/>`; }).join('')+'<path class="n" d="M0 -39l-3 6h6Z"/>'; $('t-pc').textContent=full?'DONE':Math.round(p*100)+'%'; }
+  $('t-ring').style.transform=`rotate(${(-bearing(sens.f)).toFixed(1)}deg)`; }
+function autoSet(v){ auto.on=v; store.set('auto',v); if(!v){ if(auto.id) camOff(); auto.ask=null; } else if(auto.cam===0){ auto.cam=null; store.set('autocam',null); } auto.next=0; }
+function autoForget(){ store.set('iron',null); north.reset(); sens.g=null; sens.yaw=null; auto.sweep=0; auto.seen=0; auto.saved=performance.now(); }
+// what the middle of the view is on, so the app can say its name
+let midT=0, midId=null;
+function middle(){ const now=performance.now(); if(now-midT<350) return midId; midT=now; if(sens.live&&sens.spin>14) return midId; const t=jd(), f=view3().f, fJ=ground2J(t)(f), tol=pointed()?clamp(sure()*1.5,2.5,6.5):clamp(look.fov*.05,1,4), day=sunAlt(t)>-5; let b=null, m=1e9; const look4=(id,d,k)=>{ if(d<tol*(k>2?1.35:1)&&d-k<m){ m=d-k; b=id; } };
+  if(f[2]>-.02){ for(const id of ['sun','moon','venus','jupiter','saturn','mars','mercury']) if(!day||id==='sun'||id==='moon'||id==='venus') look4(id,sep(f,enu(...whereIs(O[id],t))),3); if(!day&&DEEP.st.ready){ for(const s of DEEP.SETS.star){ if(s.mag>3.3||!s.names.length) continue; look4(s.id,sep(fJ,s.v),(3.3-s.mag)*.6); } for(const k of EYE){ const o=DEEP.BY['x:'+k]; if(o) look4(o.id,sep(fJ,o.v),1.6); } } } return midId=b; }
+const inWords=id=>{ const o=subject(id), n=o.kind==='deep'?o.names[0]||o.key:id==='sun'?'the Sun':id==='moon'?'the Moon':o.name[0]+o.name.slice(1).toLowerCase(); return 'You are pointing at '+n+'. '+(o.kind==='deep'&&o.txt?o.txt.split(/(?<=\.) /)[0]:''); };
 let domeOn=false, inAim=false, skyTab='objects';
 const SETN=[['best','BEST TONIGHT',1],['messier','MESSIER LIST',15],['nebula','NEBULAE',15],['planetary','PLANETARIES',4],['cluster','STAR CLUSTERS',3],['galaxy','GALAXIES',0],['star','STARS',0],['double','DOUBLE STARS',1],['con','CONSTELLATIONS',3],['solar','SOLAR SYSTEM',8],['comet','COMETS + ASTEROIDS',4],['sat','SATELLITES',8],['meteor','METEOR SHOWERS',1],['hole','BLACK HOLES',2],['exo','STARS WITH PLANETS',14],['pulsar','PULSARS',16],['quasar','QUASARS',2],['nova','EXPLODED STARS',2],['odd','ODDITIES',14]];
 const skyPick=()=>{ const k=store.get('aimsel',''), t=jd(), up=i=>whereIs(O[i],t)[0]>12; return k&&k!=='v1'?k:up('moon')?'moon':['jupiter','saturn','mars','venus'].find(up)||'moon'; }; // something real to look at first
@@ -581,21 +619,24 @@ const title=o=>o.id==='moon'?'THE MOON':o.name;
 function aimUI(){
   if(!aim||zoom){ $('aim').hidden=true; return; } $('aim').hidden=false; const o=subject(sel), b=[], B2=(k,l,c='',x='')=>b.push(`<button data-m="${k}" class="${c}" ${x}>${l}</button>`); let h='';
   $('a-n').textContent=title(o);
-  document.body.classList.toggle('caling',!!sens.cal); if(sens.cal){ $('a-n').textContent=sens.cal==='aim'&&['sun','moon'].includes(sens.calId)&&camStream?'FIND '+title(subject(sens.calId)):'LINE IT UP'; h=calUI(B2); }
+  document.body.classList.toggle('caling',!!sens.cal); const tuning=document.body.classList.contains('tuning');
+  if(tuning&&!sens.cal){ $('a-n').textContent='TUNING ITSELF'; h=auto.sweep===2?'':'Hold the phone up and turn slowly, all the way round. It is learning its own magnetism, and it will remember.'; if(auto.sweep===1) B2('tune-x','NOT NOW'); }
+  else if(auto.ask&&!sens.cal&&!sens.msg){ h=(auto.ask==='sun'?'The Sun':'The Moon')+' is right in front of you. May the camera line it up, now and whenever it helps? It takes seconds, and no picture is kept or sent.'+(auto.ask==='sun'?' Look only at the screen, never at the Sun.':''); B2('auto-y','YES, ALWAYS','solid'); B2('auto-n','NO'); }
+  else if(sens.cal){ $('a-n').textContent=sens.cal==='aim'&&['sun','moon'].includes(sens.calId)&&camStream?'FIND '+title(subject(sens.calId)):'LINE IT UP'; h=calUI(B2); }
   else {
     if(!sens.live&&sens.ask==='tap') B2('start','TURN ON THE COMPASS','solid'); if(!sens.live) B2('there','TAKE ME THERE','go');
-    if(sens.live){ const L=lamp(), s=sure(); h=!pointed()?'This browser gives no compass heading. Press ALIGN to set one.':sens.rough?' ':north.rejecting?'Something magnetic is close by. Holding the last good direction.':s>6&&!knowPlace()?'Set your town under PLACE so the sky is right for you.':s>6?'Look slowly around you and it tunes itself'+(L?', or lock on for a perfect aim.':'.'):'';
-      if(L&&s>1.6) B2('cal-go',L==='sun'?'LOCK ON THE SUN':'LOCK ON THE MOON','go','data-id="'+L+'"'); B2('ar',ar?'CAMERA OFF':'CAMERA',ar?'on':''); }
+    if(sens.live){ const L=lamp(), s=sure(); h=!pointed()?'This browser gives no compass heading. Press ALIGN to set one.':sens.rough?' ':north.rejecting?'Something magnetic is close by. Holding the last good direction.':s>6&&!knowPlace()?'Set your town under PLACE so the sky is right for you.':auto.id?'Lining itself up on '+(auto.id==='sun'?'the Sun. Look only at the screen.':'the Moon')+(auto.id==='sun'?'':'\u2026'):s>6?'Look slowly around you and it tunes itself.':T.live&&midId&&midId!==sel?inWords(midId):'';
+      if(L&&s>1.6&&!(auto.on&&auto.cam===1)) B2('cal-go',L==='sun'?'LOCK ON THE SUN':'LOCK ON THE MOON','go','data-id="'+L+'"'); B2('ar',ar?'CAMERA OFF':'CAMERA',ar?'on':''); }
     else if(sens.ask==='none'){ if(phone()) h='No compass on this device. Drag to look around instead.'; B2('start','COMPASS'); }
     else if(sens.ask==='denied'){ h='Motion access was turned down. Reload the page and allow it.'; B2('start','COMPASS'); } else if(sens.ask==='wait') h='Waking up the compass\u2026'; else if(sens.ask!=='tap') B2('start','COMPASS');
-    if(!T.live) B2('now','BACK TO NOW'); B2('saw','I SAW IT'); B2('more',more?'LESS':'MORE',more?'on':''); if(more||eye){ if(sens.live){ B2('cal','ALIGN BY HAND'); B2('stop','COMPASS OFF'); } B2('scope','RING: '+(scope?esc(SCOPES[scope][0]):'OFF'),scope?'on':''); if(scope) B2('eye',eye?'WIDE VIEW':'EYEPIECE VIEW',eye?'on':'');
+    if(!T.live) B2('now','BACK TO NOW'); B2('tour','GUIDE ME'); B2('saw','I SAW IT'); B2('more',more?'LESS':'MORE',more?'on':''); if(more||eye){ if(sens.live){ B2('cal','ALIGN BY HAND'); B2('stop','COMPASS OFF'); } B2('scope','RING: '+(scope?esc(SCOPES[scope][0]):'OFF'),scope?'on':''); if(scope) B2('eye',eye?'WIDE VIEW':'EYEPIECE VIEW',eye?'on':'');
     if(T.live&&!sens.live&&sunAlt(jd())>-4) B2('tonight','SHOW TONIGHT');
     B2('dome','DOME CHART'); B2('snap','SAVE PICTURE'); }
     if(!knowPlace()&&!sens.live&&!h&&!sens.msg) h='Pick your town under PLACE so the sky is right for you.';
   }
   const now=sens.msg||h; if($('a-help').textContent!==now) $('a-help').textContent=now; const html=b.join(''); if($('a-btn').dataset.h!==html){ $('a-btn').innerHTML=html; $('a-btn').dataset.h=html; } accUI(); lastHelp=helpKey();
 }
-let lastHelp=''; const helpKey=()=>[sens.live,pointed(),sens.rough,north.rejecting,sure()>6,sure()>1.6,lamp()].join();
+let lastHelp=''; const helpKey=()=>[sens.live,pointed(),sens.rough,north.rejecting,sure()>6,sure()>1.6,lamp(),auto.id,auto.ask,pointed()&&middle()].join();
 function accUI(){ // how sure it is, and which way it has already looked
   const e=$('acc'), on=aim&&!zoom&&sens.live&&north.ready&&!sens.cal&&!sens.rough; e.hidden=!on; if(!on) return; const s=sure()*2, txt='\u00b1'+(s<1?'1':s.toFixed(0))+'\u00b0'; /* 19 times out of 20 */ if(e.dataset.v!==txt+north.turned){ e.dataset.v=txt+north.turned; const hd=S.mod(bearing(sens.f)/15,24)|0;
     e.innerHTML='<svg viewBox="-12 -12 24 24" aria-hidden="true">'+Array.from(north.sector,(v,i)=>{ const a=(i*15-90)*D2R,b=((i+.72)*15-90)*D2R; return `<path d="M${(9*Math.cos(a)).toFixed(2)} ${(9*Math.sin(a)).toFixed(2)}A9 9 0 0 1 ${(9*Math.cos(b)).toFixed(2)} ${(9*Math.sin(b)).toFixed(2)}" class="${v||north.fixes?'y':''}"/>`; }).join('')+'</svg><b>'+txt+'</b>'; e.className=s<4?'good':s<11?'fair':'poor'; e.title=s<4?'Aim is good':s<11?'Aim is fair and improving':'Still tuning: look around'; } }
@@ -604,7 +645,7 @@ function hop(o,t){ // a bright star to start from
   if(!DEEP.st.ready||o.kind!=='deep'||'ka'.includes(o.t)||o.mag!==null&&o.mag<2.5) return null; if(hopKey===o.id) return hopV; hopKey=o.id; let b=null,m=22; for(const s of DEEP.SETS.star){ if(s.mag>3.3||!s.names.length||s.id===o.id) continue; const d=sep(s.v,o.v)+s.mag*1.6; if(sep(s.v,o.v)>.3&&d<m){ m=d; b=s; } } return hopV=b?{s:b,d:sep(b.v,o.v)}:null; }
 function aimTick(){ if(aim&&!sens.cal&&sens.live&&!zoom){ accUI(); if(helpKey()!==lastHelp) aimUI(); } if(!aim||!dirNow||sens.cal&&sens.cal!=='drag') return; const [alt,az]=dirNow,o=subject(sel),f=view3().f, T1=enu(alt,az), ang=sep(f,T1), falt=Math.asin(clamp(f[2],-1,1))/D2R, flat=pointed()&&falt<-55&&alt>-50, hv=flat?sens.u:f, da=wrap180(az-Math.atan2(hv[0],hv[1])/D2R), dt=alt-falt; let say;
   const near=Math.max(.6,Math.min(4,look.fov*.06)), lock=ang<(sens.locked?near*1.5:near); if(lock&&!sens.locked&&sens.live){ try{ navigator.vibrate&&navigator.vibrate([40,60,120]); }catch(_){} } sens.locked=lock;
-  say=lock?(sens.live?'LOCKED ON':'THERE IT IS'):flat?(Math.abs(da)<4?'Straight ahead. Now raise the phone.':'Turn '+(da<0?'left ':'right ')+Math.abs(da).toFixed(0)+'\u00b0, then raise the phone.'):[Math.abs(da)<1||Math.abs(alt)>80?'':(sens.live?'Turn ':'Look ')+(da<0?'left ':'right ')+Math.abs(da).toFixed(0)+'\u00b0',Math.abs(dt)<1?'':(sens.live?'tilt ':'')+(dt>0?'up ':'down ')+Math.abs(dt).toFixed(0)+'\u00b0'].filter(Boolean).join(', ').replace(/^t/,'T').replace(/^(up|down)/,m=>'Look '+m)+'.';
+  if(lock) did('find'); say=lock?(sens.live?'LOCKED ON':'THERE IT IS'):flat?(Math.abs(da)<4?'Straight ahead. Now raise the phone.':'Turn '+(da<0?'left ':'right ')+Math.abs(da).toFixed(0)+'\u00b0, then raise the phone.'):[Math.abs(da)<1||Math.abs(alt)>80?'':(sens.live?'Turn ':'Look ')+(da<0?'left ':'right ')+Math.abs(da).toFixed(0)+'\u00b0',Math.abs(dt)<1?'':(sens.live?'tilt ':'')+(dt>0?'up ':'down ')+Math.abs(dt).toFixed(0)+'\u00b0'].filter(Boolean).join(', ').replace(/^t/,'T').replace(/^(up|down)/,m=>'Look '+m)+'.';
   const t=jd(), sn=whereIs(O.sun,t), risky=sn[0]>-2&&alt>-5&&sep(T1,enu(...sn))<18;
   let w=alt<0?'Below the horizon. '+rises(o):P16[Math.round(az/22.5)%16]+', '+alt.toFixed(0)+'\u00b0 up.'; if(alt>0&&sn[0]>-4&&!['sun','moon','venus'].includes(o.id)) w+=' Hidden by daylight.'; if(risky) w='Close to the Sun. Never look at the Sun itself.'; if(sens.live&&!T.live) w='The time is not live. Press the time button.';
   const wait=sens.live&&(sens.rough||!pointed()); if(wait){ say='Lay the phone flat, screen up'; w='Hold it there for a second, then raise it.'; sens.locked=false; }
@@ -638,9 +679,9 @@ function bite(m,R,s0,Rs,all){ const n=Math.ceil(R); for(let j=-n;j<=n;j++)for(le
 function drawFinder(){
   const t=jd(), o=show0?O.sun:subject(sel); dirNow=whereIs(o,t); const [alt,az]=dirNow;
   if(slew){ const k=clamp((performance.now()-slew.t0)/slew.ms,0,1),e=k*k*(3-2*k); look.az=S.mod(slew.az+wrap180(az-slew.az)*e,360); look.alt=slew.alt+(alt-slew.alt)*e; look.fov=slew.fov*Math.pow(slew.to/slew.fov,e)*(1+Math.sin(k*Math.PI)*slew.lift); if(k>=1){ slew=null; store.set('look',look); } }
-  if(sens.live){ steer(); watchSky(performance.now()); } const cam=view3(), {f}=cam, live=cam===sens, glassy=ar&&live?lensPx():null, falt=Math.asin(clamp(f[2],-1,1))/D2R; if(live&&falt<-55&&alt>-50&&!show0) return drawDial(o,alt,az);
+  if(sens.live){ steer(); autoStep(performance.now()); watchSky(performance.now()); } const cam=view3(), {f}=cam, live=cam===sens, glassy=ar&&live?lensPx():null, falt=Math.asin(clamp(f[2],-1,1))/D2R; if(live&&falt<-55&&alt>-50&&!show0) return drawDial(o,alt,az);
   const ring0=scope&&!show0?tfov():0, ev=eye&&ring0; const flipX=ev&&tel.flip==='mirror'&&scope===3?-1:ev&&tel.flip==='down'&&scope===3?-1:1, flipY=ev&&tel.flip==='down'&&scope===3?-1:1, r=cam.r.map(v=>v*flipX),u=cam.u.map(v=>v*flipY);
-  const cx=W/2, cy=show0?H*.3:glassy?H/2:H*(phone()?.55:.53), half=Math.min(W/2,H*(phone()?.36:.44)), fov=ev?ring0*1.12:glassy?4*Math.atan(half*PX/(2*glassy.focal))/D2R:show0?look0.fov:look.fov, k2=half/Math.tan(fov*D2R/4), ppd=k2*D2R/2, lim=Math.cos(Math.min(172,2*Math.atan((Math.hypot(W,H)/2+Math.abs(cy-H/2))/k2)/D2R+1.5)*D2R);
+  const cx=W/2, cy=show0?H*.3:glassy?H/2:H*(document.body.classList.contains('touring')?(phone()?.29:.46):phone()?.55:.53), half=Math.min(W/2,H*(phone()?.36:.44)), fov=ev?ring0*1.12:glassy?4*Math.atan(half*PX/(2*glassy.focal))/D2R:show0?look0.fov:look.fov, k2=half/Math.tan(fov*D2R/4), ppd=k2*D2R/2, lim=Math.cos(Math.min(172,2*Math.atan((Math.hypot(W,H)/2+Math.abs(cy-H/2))/k2)/D2R+1.5)*D2R);
   // screen basis in catalogue (J2000) coordinates
   const J=ground2J(t), jf=J(f),jr=J(r),ju=J(u),jz=J([0,0,1]);
   const pr=(d,F,R,U)=>{ const z=S.dot(d,F); if(z<lim) return null; const k=k2/(1+z); return [cx+S.dot(d,R)*k,cy-S.dot(d,U)*k,z]; }, PJ=d=>pr(d,jf,jr,ju), PE=d=>pr(d,f,r,u), at=(A,Zz)=>PE(enu(A,Zz)), inb=p=>p&&p[0]>-30&&p[1]>-30&&p[0]<W+30&&p[1]<H+30;
@@ -684,7 +725,7 @@ function drawFinder(){
   if(ring0&&!ev&&p){ const rr=ring0/2*ppd; if(rr>3&&rr<W) ring(cx,cy,rr,1,14); } const cr=Math.max(9,ev?0:Math.min(half*.3,3*ppd)); if(!ev){ ring(cx,cy,cr,.9,sens.locked?14:0,2,sens.locked?0:4); for(const k of[-1,1]){ line(cx+k*cr,cy,cx+k*(cr+6),cy,1,0); line(cx,cy+k*cr,cx,cy+k*(cr+6),1,0); } }
   if(ev){ const rr=half*.985; for(let y=0;y<H;y++)for(let x=0;x<W;x++) if((x-cx)**2+(y-cy)**2>rr*rr){ const i=y*W+x; rich[i]=pack(4,5,8); lum[i]=.01; col[i]=RICH; } ring(cx,cy,rr,1,0); ring(cx,cy,rr+1.5,.6,0); labels=labels.filter(l=>Math.hypot(l.x/PX-cx,l.y/PX-cy)<rr); }
   if(p&&Math.hypot(p[0]-cx,p[1]-cy)<half*1.25){ const tr=Math.max(9,selR>5?selR+5:0,Math.min(half*.8,(o.a||0)/120*ppd*1.15,W))+(calm?0:1.5*Math.sin(performance.now()/160)); if(!(ev&&tr>half*.5)) ring(p[0],p[1],tr,1,1,4,3); if(o.kind!=='deep'||'sekhwapvnmQ'.includes(o.t)) if(!['planet','star','moon'].includes(o.kind)) disc(p[0],p[1],o.t==='s'?0:1.6,1,c); tag(p[0],p[1],title(o),1,12,sel,{r:Math.min(tr*PX,90)}); }
-  else if(!sens.live||!sens.rough){ let x=S.dot(d,r),y=-S.dot(d,u); const m=Math.hypot(x,y)||1; arrow(cx+x/m*half*.5,Math.max(cy+y/m*half*.5,($('a-w').offsetTop+$('a-w').offsetHeight)/PX+18),x/m,y/m,Math.min(26,half*.22),1); }
+  else if((!sens.live||!sens.rough)&&auto.sweep!==1){ let x=S.dot(d,r),y=-S.dot(d,u); const m=Math.hypot(x,y)||1; arrow(cx+x/m*half*.5,Math.max(cy+y/m*half*.5,($('a-w').offsetTop+$('a-w').offsetHeight)/PX+18),x/m,y/m,Math.min(26,half*.22),1); }
 }
 const SKYL=window.CLINES.map(L=>{ const p=[]; for(let k=0;k+3<L.length;k+=2){ const a=S.fromRD(L[k],L[k+1]),b=S.fromRD(L[k+2],L[k+3]),n=Math.max(1,Math.ceil(sep(a,b)/5)); for(let i=0;i<n;i++) p.push(S.nrm([0,1,2].map(q=>a[q]+(b[q]-a[q])*i/n))); if(k+5>=L.length) p.push(b); } return {p}; });
 function drawDial(o,alt,az){ // the phone is lying flat: a compass card
@@ -693,7 +734,7 @@ function drawDial(o,alt,az){ // the phone is lying flat: a compass card
   const d=dir(az); arrow(cx+d[0]*R*.42,cy+d[1]*R*.42,d[0],d[1],Math.min(30,R*.34),1); line(cx-d[0]*R*.3,cy-d[1]*R*.3,cx+d[0]*R*.3,cy+d[1]*R*.3,1,1); disc(cx,cy,2.5,1,0); disc(cx+d[0]*(R+7),cy+d[1]*(R+7),2.6,1,c);
 }
 function arrow(x,y,dx,dy,n,c){ const px=-dy,py=dx; for(let i=0;i<=n;i+=.5){ const w=i<n*.55?i*.95:n*.2; for(let j=-w;j<=w;j+=.5) put(x+dx*(n*.55-i)+px*j,y+dy*(n*.55-i)+py*j,1,c); } }
-function takeThere(){ const w=dirNow||whereIs(subject(sel),jd()), o=subject(sel), to=o.photo?clamp(sep(o.photo.p[0],o.photo.p[1])*3.6,.4,14):o.a?clamp(o.a/60*3.2,1.2,60):'ka'.includes(o.t)?45:o.kind==='planet'?look.fov>20?18:look.fov:o.kind==='star'||o.id==='moon'?6:clamp(look.fov,6,30), d=sep(view3().f,enu(...w)); slew={az:look.az,alt:look.alt,fov:look.fov,to,t0:performance.now(),ms:calm?1:900+d*9,lift:d>25?.5:0}; }
+function takeThere(wide){ const w=dirNow||whereIs(subject(sel),jd()), o=subject(sel), to=o.photo?clamp(sep(o.photo.p[0],o.photo.p[1])*3.6,.4,14):o.a?clamp(o.a/60*3.2,1.2,60):'ka'.includes(o.t)?45:o.kind==='planet'?look.fov>20?18:look.fov:o.kind==='star'||o.id==='moon'?6:clamp(look.fov,6,30), d=sep(view3().f,enu(...w)); slew={az:look.az,alt:look.alt,fov:look.fov,to:wide||to,t0:performance.now(),ms:calm?1:900+d*9,lift:d>25?.5:0}; }
 
 // everything searchable from the solar system, in one shape
 let nearIdx=null,nearN=0;
@@ -719,7 +760,7 @@ function frame(now){
     else if(view==='deep') drawSystem(cam,true);
     else if(view==='earth') eFlat?drawTrack():drawGlobe(cam);
     else if(view==='sky') drawSky(); else if(view==='worlds') drawWorld(); else galaxy?drawGalaxy(cam):drawStars(cam);
-    const busy=fx&&runFx(); flush(); const bc=$('bg'); if(bg&&behind.o&&!camStream){ bg.draw(behind.o); if(bc.hidden) bc.hidden=false; } else if(!bc.hidden) bc.hidden=true; if(busy) ictx.clearRect(0,0,CW,CH); else drawLabels();
+    const busy=fx&&runFx(); flush(); const bc=$('bg'); if(bg&&behind.o&&(!camStream||auto.id)){ bg.draw(behind.o); if(bc.hidden) bc.hidden=false; } else if(!bc.hidden) bc.hidden=true; if(busy) ictx.clearRect(0,0,CW,CH); else drawLabels();
   }
   if(now-lastUI>100){ lastUI=now; if(!page||zoom) tick(now); else pageTick(now); }
 }
@@ -945,7 +986,7 @@ const TABS=[
  ['photos','PHOTOS','<path d="M2.500 4.500h19v15h-19Z"/><path d="M2.500 16.500l5.500-6 4.500 5 3-3 6 5"/><circle cx="16" cy="8.500" r="1.400" fill="currentColor"/>'],
  ['log','LOG','<path d="M5 2.500h14v19H5Z"/><path d="M9 2.500v19M12 8h4M12 12h4"/>'],
 ];
-const MAPS=VIEWS.filter(v=>v[0]!=='sky'), PAGES=['tonight','photos','log'], tabHTML=v=>`<button data-v="${v[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${v[2]}</svg><span>${v[1]}</span></button>`;
+const MAPS=VIEWS.filter(v=>v[0]!=='sky'), PAGES=['tonight','photos','log','review'], tabHTML=v=>`<button data-v="${v[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${v[2]}</svg><span>${v[1]}</span></button>`;
 $('tabs').innerHTML=TABS.map(tabHTML).join(''); $('maps').innerHTML=MAPS.map(tabHTML).join('');
 let page='', lastMap=MAPS.some(m=>m[0]===store.get('map',''))?store.get('map',''):'solar', pageTick=()=>{};
 function openPage(v){ // TONIGHT, PHOTOS and LOG are pages; the maps sit underneath them
@@ -968,11 +1009,11 @@ function go(v,keepInner){
   try{ if(location.hash.slice(1)!==v) history.replaceState(null,'','#'+v); }catch(_){}
   document.title='Orrery'; tools(); show(); notes(); lastList=0; if(v==='sky'&&!domeOn&&!inAim) goAim(same||sel!=='v1'?sel:skyPick());
 }
-addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(h&&h!==(page||view)&&!(h==='point'&&(aim||zoom))) go(h); });
+addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(window.REVIEW&&window.REVIEW.take(h)){ if(window.GUIDE.on) window.GUIDE.stop(true); return go('review'); } if(h&&h!==(page||view)&&!(h==='point'&&(aim||zoom))) go(h); });
 
 // ---- save what is on the screen -------------------------------------------------------------------
 async function savePicture(){ const k=DPR, c=document.createElement('canvas'), bar=Math.round(46*k); c.width=CW*k; c.height=CH*k+bar; const g=c.getContext('2d'); g.fillStyle='#07080b'; g.fillRect(0,0,c.width,c.height); g.imageSmoothingEnabled=false;
-  if(camStream){ const v=$('cam'), l=Math.max(CW/v.videoWidth,CH/v.videoHeight)*k, w=v.videoWidth*l, h=v.videoHeight*l; g.imageSmoothingEnabled=true; g.drawImage(v,(CW*k-w)/2,(CH*k-h)/2,w,h); g.imageSmoothingEnabled=false; } else if(bg&&behind.o){ bg.draw(behind.o); g.drawImage($('bg'),0,0,W*PX*k,H*PX*k); }
+  if(camStream&&!auto.id){ const v=$('cam'), l=Math.max(CW/v.videoWidth,CH/v.videoHeight)*k, w=v.videoWidth*l, h=v.videoHeight*l; g.imageSmoothingEnabled=true; g.drawImage(v,(CW*k-w)/2,(CH*k-h)/2,w,h); g.imageSmoothingEnabled=false; } else if(bg&&behind.o){ bg.draw(behind.o); g.drawImage($('bg'),0,0,W*PX*k,H*PX*k); }
   g.drawImage(art,0,0,W*PX*k,H*PX*k); g.drawImage(ink,0,0,CW*k,CH*k); g.fillStyle='#07080b'; g.fillRect(0,CH*k,c.width,bar); const o=subject(sel), d=stamp(S.jdDate(jd()));
   g.fillStyle='#e8e6de'; g.font=`900 ${17*k}px Doto`; g.textBaseline='middle'; g.fillText('ORRERY',14*k,CH*k+bar/2); g.fillStyle='#98948a'; g.font=`${18*k}px VT323`; g.textAlign='right'; g.fillText((aim||zoom?title(o)+'   ':'')+d[0]+' '+d[1].slice(0,5)+(knowPlace()&&!/ spot$/i.test(here.name)&&(aim||view==='sky')?'   '+here.name.toUpperCase():''),c.width-14*k,CH*k+bar/2);
   const b=await new Promise(f=>c.toBlob(f,'image/png')), name='orrery-'+title(o).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.png', f=new File([b],name,{type:'image/png'}); if(phone()&&navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); return; }catch(e){ if(e.name==='AbortError') return; } }
@@ -1004,6 +1045,7 @@ $('zfit').onclick=()=>{ if(aim&&!zoom){ slew=null; eye=false; look.fov=75; look.
 $('zaim').onclick=()=>goAim();
 $('aim').onclick=async e=>{ const r=e.target.closest('#f-res [data-id]'); if(r) return target(r.dataset.id); const b=e.target.closest('[data-m]'); if(!b) return; const m=b.dataset.m;
   if(m==='dome'){ domeOn=true; stopAim(); return; } if(m==='more'){ more=!more; if(!more) eye=false; return aimUI(); } if(m==='there') return takeThere(); if(m==='tonight'||m==='now'){ if(m==='now'){ T.live=true; T.k=0; } else { const N=night(); T.live=false; T.k=0; T.jd=N.length?N[Math.floor(N.length*.12)]:T.jd; } riseKey=cellKey=''; card(); lastList=0; return aimUI(); } if(m==='start'){ sens.ask='wait'; startSensors(); } if(m==='stop'){ stopSensors(); sens.ask='off'; }
+  if(m==='tour') return window.GUIDE.begin(); if(m==='tune-x'){ auto.sweep=3; sweepUI(performance.now()); return aimUI(); } if(m==='auto-y'){ const id=auto.ask; auto.ask=null; if(id) autoBegin(id); return; } if(m==='auto-n'){ auto.ask=null; auto.cam=0; store.set('autocam',0); return say4('Fine. It will tune itself from the way you turn. SETUP can change that.',6000); }
   if(m==='cal'){ sens.cal='menu'; sens.msg=''; } if(m==='cal-x') return calEnd(); if(m==='cal-go') return calStart(b.dataset.id); if(m==='cal-shadow'){ camOff(); sens.cal='shadow'; sens.msg=''; } if(m==='cal-north'){ sens.cal='north'; sens.msg=''; } if(m==='cal-set') return calSet(); if(m==='cal-done'){ north.fix(north.offset,2,performance.now()/1000); return calEnd('Lined up by hand.'); } if(m==='ar') return arToggle(); if(m==='saw') return window.ORRERY.saw&&window.ORRERY.saw(sel); if(m==='snap') return savePicture();
   if(m==='cal-drag'){ sens.rough=false; sens.cal='drag'; sens.msg=''; } if(m==='cal-place'){ calEnd(); skyTab='place'; locate(); chips(); list(); sheet(true); $('chips').scrollIntoView({block:'center'}); return; }
   if(m==='scope'){ scope=(scope+1)%SCOPES.length; store.set('scope',scope); if(!scope) eye=false; else if(look.fov>tfov()*9||look.fov<tfov()*1.3) look.fov=clamp(tfov()*5,1,75); } if(m==='eye') eye=!eye;
@@ -1026,8 +1068,8 @@ $('m-next').onclick=()=>{ sel=RACE[(RACE.indexOf(sel)+1)%RACE.length]; const v=s
 
 // ---- the opening screen: shown once, one button, no homework ------------------------------------
 const hasCompass=()=>!!window.DeviceOrientationEvent&&matchMedia('(pointer:coarse)').matches;
-const NEED={motion:['MOTION','So the sky turns when you turn. The compass tunes itself while you look around.'],place:['LOCATION','The sky is different from every place. It stays on this device.']};
-function introUI(phase){ const ph=hasCompass(), mark={ok:'YES',no:'NO',wait:'\u2026'}, rows=(ph?['motion','place']:['place']).filter(k=>phase!=='failed'||introSt[k]==='no');
+const NEED={motion:['MOTION','So the sky turns when you turn. The compass calibrates itself.'],place:['LOCATION','The sky is different from every place. It stays on this device.'],cam:['CAMERA','Optional. It lines itself up when it sees the Sun or Moon. No picture is ever kept or sent.']};
+function introUI(phase){ const ph=hasCompass(), mark={ok:'YES',no:'NO',wait:'\u2026'}, rows=(ph?['motion','place','cam']:['place']).filter(k=>phase!=='failed'||introSt[k]==='no'&&k!=='cam');
   $('intro').innerHTML=`<div><p class="brand">ORRERY</p><h2 id="i-h">${phase==='failed'?'ALMOST THERE':ph?'HOLD IT UP TO THE SKY':'THE WHOLE SKY, FROM WHERE YOU ARE'}</h2><p>${phase==='failed'?'Everything still works, with one difference:':ph?'It names what you are looking at and points you to 30,000 things you have not found yet.':'What is up tonight, when to look, and 30,000 things to find.'}</p>`+
    `<ul>${rows.map(k=>`<li><b>${NEED[k][0]}</b>${introSt[k]?`<em class="${introSt[k]}">${mark[introSt[k]]}</em>`:''}<span>${phase!=='failed'?NEED[k][1]:k==='motion'?(sens.ask==='denied'?'Motion was refused, so drag to look around. To change it, close the app, open it again and say yes.':'This device sent no compass readings, so drag to look around.'):(locErr===1?'Location is off for this app. Pick your town under SKY, PLACE.':'It could not find you. Pick your town under SKY, PLACE.')}</span></li>`).join('')}</ul>`+
    `<div class="row">${phase==='asking'?'<p role="status">Say yes when your device asks.</p>':phase==='failed'?'<button data-i="on" class="go">CARRY ON</button>':'<button data-i="go" class="go">START</button><button data-i="skip">JUST LOOK AROUND</button>'}</div></div>`;
@@ -1037,15 +1079,18 @@ async function introGo(){ const ph=hasCompass(), nap=ms=>new Promise(f=>setTimeo
   if(ph){ sens.ask='wait'; asked=startSensors(); } introUI('asking'); // the phone only shows the motion question if it is asked during the tap itself
   if(ph){ await asked; for(let i=0;i<30&&!sens.live&&sens.ask==='wait';i++) await nap(100); introSt.motion=sens.live?'ok':'no'; }
   if(placeMode==='manual') introSt.place='ok'; else { introSt.place='wait'; introUI('asking'); introSt.place=await locate()?'ok':'no'; }
+  if(introSt.motion==='ok'&&auto.on&&auto.cam===null){ introSt.cam='wait'; introUI('asking'); const ok=await camOn(); camOff(); auto.cam=ok?1:0; store.set('autocam',auto.cam); introSt.cam=ok?'ok':'no'; }
   if(introSt.motion==='no'||introSt.place==='no') return introUI('failed'); introUI('asking'); await nap(400); introOn(); }
-function introOn(){ introClose(); if(sens.live) goAim(); else go(page||'tonight'); if(window.PAGES) window.PAGES.ready(); }
+function introOn(){ introClose(); if(sens.live&&page!=='review') goAim(); else go(page||'tonight'); if(window.PAGES) window.PAGES.ready(); }
 $('intro').onclick=e=>{ const b=e.target.closest('[data-i]'); if(!b) return; const k=b.dataset.i; if(k==='go') introGo(); if(k==='on') introOn(); if(k==='skip') introClose(); };
 if(!store.get('intro',0)&&(hasCompass()||placeMode==='auto')){ intro=true; introUI(); }
 
-window.ORRERY={near,decl,need:o=>need(o)||'',visit(name,lat,lon){ here={name,lat,lon}; passKey=nightKey=bestKey=riseKey=cellKey=''; if(!page) list(); },placeTab(){ skyTab='place'; chips(); list(); sheet(true); },setTime,jd,look0,here0:()=>here,knowPlace,locate,placeForm,bindPlace,best,bestTonight,night,passHTML,css,kcol,pack,GAS,SKIN,TEX,moonNow,savePicture,startSensors,stopSensors,pointed,sure,north,watch,CAL,phone,stamp,clock,dm,hasCompass,rises,skyTable:{get tab(){return skyTab;}},tickPage(f){ pageTick=f; },resize,get page(){return page;},get view(){return view;},get zoomed(){return zoom;},rect:()=>stage.getBoundingClientRect(),SL,get chunky(){return chunky;},set chunky(v){ chunky=v; store.set('chunky',v); resize(); },calBodies,DEEP,look,whereIs,target,takeThere,conAt,findBar,best,subject,title,zoomTo,unzoom,goAim,onTilt,sens,setHere,aimUI,esc,store,O,S,C,dist,light,fromEarth,refresh(){ passKey=''; orbCache={}; if(!setup){ card(); list(); } chips(); notes(); },get here(){return here;},get sel(){return sel;},go,pick,cams,T,set(k){ sel=k; }};
+window.ORRERY={auto,autoSet,autoForget,did,middle,near,decl,need:o=>need(o)||'',visit(name,lat,lon){ here={name,lat,lon}; passKey=nightKey=bestKey=riseKey=cellKey=''; if(!page) list(); },placeTab(){ skyTab='place'; chips(); list(); sheet(true); },setTime,jd,look0,here0:()=>here,knowPlace,locate,placeForm,bindPlace,best,bestTonight,night,passHTML,css,kcol,pack,GAS,SKIN,TEX,moonNow,savePicture,startSensors,stopSensors,pointed,sure,north,watch,CAL,phone,stamp,clock,dm,hasCompass,rises,skyTable:{get tab(){return skyTab;}},tickPage(f){ pageTick=f; },resize,get page(){return page;},get view(){return view;},get zoomed(){return zoom;},rect:()=>stage.getBoundingClientRect(),SL,get chunky(){return chunky;},set chunky(v){ chunky=v; store.set('chunky',v); resize(); },calBodies,DEEP,look,whereIs,target,takeThere,conAt,findBar,best,subject,title,zoomTo,unzoom,goAim,onTilt,sens,setHere,aimUI,esc,store,O,S,C,dist,light,fromEarth,refresh(){ passKey=''; orbCache={}; if(!setup){ card(); list(); } chips(); notes(); },get here(){return here;},get sel(){return sel;},go,pick,cams,T,set(k){ sel=k; }};
 new ResizeObserver(()=>{ resize(); }).observe(stage); resize();
+// an iPhone only lets the compass start during a tap, so once it has been allowed, any tap that ends in the sky will do
+document.addEventListener('click',e=>{ if(aim&&!sens.live&&store.get('moved',0)&&typeof (window.DeviceOrientationEvent||{}).requestPermission==='function'&&!(e.target.closest&&e.target.closest('[data-m=start]'))&&!intro) startSensors(true,true); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(camStream) sens.cal==='aim'?calEnd():(camOff(),aimUI()); } else if(sens.live){ north.lost(); sens.g=null; } }); // the gyro may have drifted or restarted while the app was away
-let BOOT; { const h=location.hash.slice(1); view=''; cams.solar.ext=lg(32)*1.06; BOOT=()=>{ go(h==='point'||h==='maps'||PAGES.includes(h)||VIEWS.some(v=>v[0]===h)?h:'tonight'); requestAnimationFrame(frame); }; }
+let BOOT; { const h=location.hash.slice(1); view=''; cams.solar.ext=lg(32)*1.06; BOOT=()=>{ if(window.REVIEW&&window.REVIEW.take(h)){ intro=false; $('intro').hidden=true; go('review'); } else go(h==='point'||h==='maps'||PAGES.includes(h)||VIEWS.some(v=>v[0]===h)?h:'tonight'); requestAnimationFrame(frame); }; }
 document.fonts&&document.fonts.ready.then(()=>{dirty=true;});
 window.ORRERY.start=()=>BOOT();
 })();
